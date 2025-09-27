@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aurora Store | Premium E-commerce Marketplace</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configure Tailwind to use Inter font and custom colors -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary': '#4f46e5', // Indigo (Used for main buttons)
+                        'secondary': '#1e293b', // Slate (Dark Gray - Text)
+                        'accent': '#f97316', // Orange (Used for deals/search button - mimicking marketplace colors)
+                        'success': '#10b981', // Emerald Green
+                        'market-bg': '#f5f5f5', // Light background for grid
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        '3xl': '0 35px 60px -15px rgba(0, 0, 0, 0.3)',
+                        'market': '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom styles for the cart drawer animation */
+        .drawer {
+            transform: translateX(100%);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .drawer.open {
+            transform: translateX(0);
+        }
+        /* General Modal (Auth/Product Detail/Checkout) styles */
+        .modal-overlay {
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        .modal-content {
+            transform: translateY(20px);
+            transition: transform 0.3s ease-out;
+        }
+        .modal-overlay.active .modal-content {
+            transform: translateY(0);
+        }
+
+        /* Style for scrollbar in product and cart views */
+        .scroll-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        .scroll-container::-webkit-scrollbar-thumb {
+            background: #d1d5db;
+            border-radius: 10px;
+        }
+        .scroll-container::-webkit-scrollbar-track {
+            background: #f3f4f6;
+        }
+        /* Marketplace Card Hover Effect - Subtle change in style */
+        .premium-card:hover {
+            transform: none; 
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06); 
+            border-color: #4f46e5;
+            cursor: pointer; 
+        }
+        /* Smooth scrolling for anchor links */
+        html {
+            scroll-behavior: smooth;
+        }
+        /* Ensure the search bar takes full width on mobile */
+        .search-input-mobile {
+            border-radius: 8px 0 0 8px;
+        }
+        .search-button-mobile {
+            border-radius: 0 8px 8px 0;
+        }
+    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet">
+</head>
+<body class="bg-market-bg font-sans text-secondary">
+
+    <!-- Header / Navigation Bar - Marketplace Style -->
+    <header class="sticky top-0 z-40 bg-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <!-- Top Row: Logo, Search Bar, Auth/Cart -->
+            <div class="flex items-center h-16 py-2 justify-between">
+                <!-- Logo (Left) -->
+                <a href="#" class="text-3xl font-extrabold text-primary tracking-tight transition duration-300 flex-shrink-0 mr-4">
+                    AURORA<span class="text-accent">.</span>
+                </a>
+
+                <!-- Search Bar (Center - Desktop Only) -->
+                <div class="flex-grow max-w-lg mx-auto relative hidden md:flex">
+                    <input type="text" id="searchInput" oninput="filterProducts()" placeholder="Search for products, brands, and offers..." class="w-full p-3 pl-5 border-2 border-primary rounded-l-xl focus:ring-accent focus:border-accent transition duration-150 text-base">
+                    <button id="searchButton" onclick="filterProducts()" aria-label="Search" class="bg-accent text-white px-5 hover:bg-orange-600 transition duration-150 rounded-r-xl">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Auth & Cart Buttons (Right) -->
+                <div class="flex items-center space-x-2 sm:space-x-4 flex-shrink-0 ml-4">
+                    <!-- Login/Signup Buttons - MADE VISIBLE ON ALL SCREENS -->
+                    <button onclick="openAuthModal('login')" class="inline-flex px-2 sm:px-4 py-2 text-sm font-semibold text-secondary hover:text-primary transition duration-150 rounded-lg whitespace-nowrap">
+                        Sign In
+                    </button>
+                    <button onclick="openAuthModal('signup')" class="inline-flex px-2 sm:px-4 py-2 text-sm font-bold text-white bg-primary hover:bg-indigo-700 transition duration-150 rounded-lg shadow-md whitespace-nowrap">
+                        Sign Up
+                    </button>
+
+                    <!-- Cart Button -->
+                    <button id="openCartBtn" aria-label="Open Shopping Cart" class="relative text-secondary hover:text-primary transition duration-150 p-2 rounded-full hover:bg-gray-100">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5H3m14 8a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                        </svg>
+                        <span id="cartCount" class="absolute top-0 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-white transform translate-x-1/2 -translate-y-1/2 bg-accent rounded-full min-w-[20px] h-[20px]">
+                            0
+                        </span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Search Bar (Mobile Only - Full Width) -->
+            <div class="flex md:hidden pb-3">
+                <input type="text" id="searchInputMobile" oninput="filterProductsMobile()" placeholder="Search for products, brands, and offers..." class="flex-grow p-3 pl-5 border-2 border-primary search-input-mobile focus:ring-accent focus:border-accent transition duration-150 text-base">
+                <button id="searchButtonMobile" onclick="filterProductsMobile()" aria-label="Search" class="bg-accent text-white px-5 hover:bg-orange-600 transition duration-150 search-button-mobile">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                </button>
+            </div>
+
+
+            <!-- Category Links / Main Navigation -->
+            <div class="pb-3 border-t border-gray-100 md:border-none">
+                <nav class="flex space-x-6 overflow-x-auto text-sm justify-center md:justify-start pt-2">
+                    <a href="#products" class="font-semibold text-secondary hover:text-primary whitespace-nowrap transition duration-150">Electronics</a>
+                    <a href="#products" class="font-semibold text-secondary hover:text-primary whitespace-nowrap transition duration-150">Fashion</a>
+                    <a href="#products" class="font-semibold text-secondary hover:text-primary whitespace-nowrap transition duration-150">Home & Kitchen</a>
+                    <a href="#products" class="font-semibold text-secondary hover:text-primary whitespace-nowrap transition duration-150">Books & Toys</a>
+                    <a href="#footer" class="font-semibold text-secondary hover:text-primary whitespace-nowrap transition duration-150">Customer Service</a>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- Hero Section - Slightly less dominant, more focused on product discovery -->
+        <section class="mb-12 bg-white shadow-lg rounded-xl overflow-hidden md:flex md:items-center border border-gray-100">
+            <div class="p-8 md:p-12 md:w-1/2">
+                <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-secondary mb-3 leading-tight">
+                    Today's Top Deals: Up to 60% Off.
+                </h1>
+                <p class="text-lg text-gray-600 mb-6 max-w-md">
+                    Shop exclusive flash sales across all categories. Don't miss out!
+                </p>
+                <a href="#products" class="inline-flex items-center px-6 py-3 border border-transparent text-base font-semibold rounded-lg shadow-md text-white bg-accent hover:bg-orange-600 transition duration-300 transform focus:outline-none focus:ring-4 focus:ring-accent focus:ring-opacity-50">
+                    View All Offers
+                </a>
+            </div>
+            <div class="md:w-1/2">
+                <img src="https://placehold.co/600x400/4f46e5/ffffff?text=Flash+Sale+Banner" alt="Abstract minimalist product display" class="w-full h-full object-cover">
+            </div>
+        </section>
+
+        <!-- Product Grid Section -->
+        <section id="products">
+            <h2 class="text-2xl font-bold text-secondary mb-6 ml-2">Recommended Products for You</h2>
+            <div id="productGrid" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 scroll-container">
+                <!-- Product Cards will be injected here by JavaScript -->
+            </div>
+            <p id="noResults" class="text-center text-gray-500 italic hidden mt-10">No products match your search query.</p>
+        </section>
+
+    </main>
+
+    <!-- Shopping Cart Drawer -->
+    <div id="cartDrawer" class="drawer fixed top-0 right-0 w-full md:w-96 h-full bg-white shadow-2xl z-50 flex flex-col">
+        
+        <!-- Cart Header -->
+        <div class="p-6 border-b border-gray-100 flex justify-between items-center sticky top-0 bg-white z-10">
+            <h3 class="text-xl font-bold text-secondary">Your Shopping Bag</h3>
+            <button id="closeCartBtn" aria-label="Close Shopping Bag" class="text-gray-400 hover:text-secondary p-2 rounded-full hover:bg-gray-100 transition duration-150">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- Cart Items List -->
+        <div id="cartItemsList" class="flex-grow p-6 overflow-y-auto scroll-container space-y-4">
+            <!-- Cart items will be rendered here -->
+            <p id="emptyCartMessage" class="text-center text-gray-500 italic mt-8">Your cart is empty. Let's find some style!</p>
+        </div>
+
+        <!-- Cart Footer / Totals -->
+        <div class="p-6 border-t border-gray-100 sticky bottom-0 bg-white">
+            <div class="flex justify-between text-lg font-medium mb-4">
+                <span>Order Total:</span>
+                <span id="cartTotal" class="text-secondary font-extrabold text-xl">₹0</span>
+            </div>
+            <!-- Checkout button improved with dynamic disabled state and proper ID -->
+            <button id="checkoutBtn" onclick="proceedToCheckout()" class="w-full py-4 text-white bg-success rounded-xl font-semibold text-lg shadow-lg hover:bg-emerald-600 transition duration-300 disabled:opacity-50 disabled:bg-gray-400 disabled:cursor-not-allowed">
+                Proceed to Checkout
+            </button>
+        </div>
+    </div>
+
+    <!-- Cart Overlay -->
+    <div id="cartOverlay" class="fixed inset-0 bg-gray-900 bg-opacity-60 z-40 hidden transition-opacity duration-300" onclick="closeCart()"></div>
+
+    <!-- PRODUCT DETAIL MODAL -->
+    <div id="productDetailModalOverlay" class="modal-overlay fixed inset-0 flex items-center justify-center p-4 z-50 bg-gray-900 bg-opacity-70">
+        <div id="productDetailModalContent" class="modal-content w-full max-w-4xl bg-white rounded-xl shadow-3xl relative overflow-hidden">
+            
+            <button onclick="closeProductDetailModal()" class="absolute top-4 right-4 text-gray-400 hover:text-secondary p-2 rounded-full hover:bg-gray-100 transition duration-150 z-20" aria-label="Close and Back to Shopping">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <div id="productDetailContent" class="p-4 sm:p-8">
+                <!-- Dynamic Content Here -->
+                <!-- The "Back to Shopping" button will be injected here as part of the dynamic content -->
+            </div>
+        </div>
+    </div>
+    <!-- END PRODUCT DETAIL MODAL -->
+
+    <!-- DELIVERY ADDRESS MODAL (NEW) -->
+    <div id="deliveryAddressModalOverlay" class="modal-overlay fixed inset-0 flex items-center justify-center p-4 z-50 bg-gray-900 bg-opacity-70">
+        <div id="deliveryAddressModalContent" class="modal-content w-full max-w-xl bg-white rounded-xl p-8 shadow-3xl relative">
+            <button onclick="closeAddressModal()" class="absolute top-4 right-4 text-gray-400 hover:text-secondary p-2 rounded-full hover:bg-gray-100 transition duration-150" aria-label="Close and Back to Product">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h2 class="text-2xl font-bold text-secondary mb-6 border-b pb-3">1. Select Delivery Address</h2>
+            <form onsubmit="handleAddressSubmit(event)" class="space-y-4">
+                <div>
+                    <label for="fullName" class="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+                    <input type="text" id="fullName" name="fullName" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition">
+                </div>
+                <div>
+                    <label for="streetAddress" class="block text-sm font-medium text-gray-700 mb-1">Street Address</label>
+                    <input type="text" id="streetAddress" name="streetAddress" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label for="city" class="block text-sm font-medium text-gray-700 mb-1">City</label>
+                        <input type="text" id="city" name="city" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition">
+                    </div>
+                    <div>
+                        <label for="pincode" class="block text-sm font-medium text-gray-700 mb-1">Pincode</label>
+                        <input type="text" id="pincode" name="pincode" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition">
+                    </div>
+                </div>
+                <div class="pt-4">
+                    <button type="submit" class="w-full py-3 text-white bg-accent rounded-lg font-bold shadow-lg hover:bg-orange-600 transition duration-300">
+                        Deliver to this Address (Proceed to Payment)
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <!-- END DELIVERY ADDRESS MODAL -->
+
+    <!-- PAYMENT MODAL (NEW) -->
+    <div id="paymentModalOverlay" class="modal-overlay fixed inset-0 flex items-center justify-center p-4 z-50 bg-gray-900 bg-opacity-70">
+        <div id="paymentModalContent" class="modal-content w-full max-w-xl bg-white rounded-xl p-8 shadow-3xl relative">
+             <button onclick="openAddressModal(); closePaymentModal();" class="absolute top-4 left-4 text-gray-400 hover:text-secondary p-2 rounded-full hover:bg-gray-100 transition duration-150" aria-label="Back to Address">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
+            </button>
+            <h2 class="text-2xl font-bold text-secondary mb-6 border-b pb-3 text-center">2. Order Confirmation & Payment</h2>
+            
+            <div id="orderSummary" class="mb-6 p-4 bg-market-bg rounded-lg">
+                <!-- Summary injected by JS -->
+            </div>
+            
+            <form onsubmit="handlePaymentSubmit(event)" class="space-y-4">
+                <h3 class="text-lg font-bold text-secondary mb-3">Select Payment Method:</h3>
+                
+                <div class="flex items-center space-x-3 p-3 border border-primary bg-indigo-50 rounded-lg shadow-md">
+                    <input type="radio" id="cod" name="paymentMethod" value="COD" checked class="h-4 w-4 text-primary focus:ring-primary">
+                    <label for="cod" class="font-medium text-secondary">Cash on Delivery (COD)</label>
+                </div>
+                
+                <div class="flex items-center space-x-3 p-3 border border-gray-300 bg-white rounded-lg">
+                    <input type="radio" id="card" name="paymentMethod" value="Card" disabled class="h-4 w-4 text-gray-400 focus:ring-gray-400">
+                    <label for="card" class="font-medium text-gray-400">Credit/Debit Card (Simulated)</label>
+                </div>
+
+                <div class="pt-4">
+                    <button type="submit" class="w-full py-3 text-white bg-success rounded-lg font-bold shadow-lg hover:bg-emerald-600 transition duration-300">
+                        Confirm & Place Order
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <!-- END PAYMENT MODAL -->
+
+    <!-- AUTHENTICATION MODAL -->
+    <div id="authModalOverlay" class="modal-overlay fixed inset-0 flex items-center justify-center p-4 z-50 bg-gray-900 bg-opacity-70">
+        <div id="authModalContent" class="modal-content w-full max-w-md bg-white rounded-xl p-8 shadow-3xl relative">
+            
+            <button onclick="closeAuthModal()" class="absolute top-4 right-4 text-gray-400 hover:text-secondary p-2 rounded-full hover:bg-gray-100 transition duration-150">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+
+            <!-- Login Form (remains the same) -->
+            <div id="loginForm" class="auth-form">
+                <h2 class="text-3xl font-bold text-secondary mb-6 text-center">Welcome Back</h2>
+                <form onsubmit="handleAuth(event, 'login')" class="space-y-6">
+                    <div>
+                        <label for="loginEmail" class="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
+                        <input type="email" id="loginEmail" name="email" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition">
+                    </div>
+                    <div>
+                        <label for="loginPassword" class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                        <input type="password" id="loginPassword" name="password" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition">
+                    </div>
+                    <button type="submit" class="w-full py-3 text-white bg-primary rounded-lg font-bold shadow-lg hover:bg-indigo-700 transition duration-300 transform hover:scale-[1.01]">
+                        Sign In
+                    </button>
+                </form>
+                <p class="mt-6 text-center text-sm text-gray-600">
+                    Don't have an account? 
+                    <button onclick="switchAuthMode('signup')" class="font-semibold text-primary hover:text-indigo-700 transition duration-150">
+                        Create one here.
+                    </button>
+                </p>
+            </div>
+
+            <!-- Sign Up Form (remains the same) -->
+            <div id="signupForm" class="auth-form hidden">
+                <h2 class="text-3xl font-bold text-secondary mb-6 text-center">Join Aurora Store</h2>
+                <form onsubmit="handleAuth(event, 'signup')" class="space-y-6">
+                    <div>
+                        <label for="signupName" class="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+                        <input type="text" id="signupName" name="name" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition">
+                    </div>
+                    <div>
+                        <label for="signupEmail" class="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
+                        <input type="email" id="signupEmail" name="email" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition">
+                    </div>
+                    <div>
+                        <label for="signupPassword" class="block text-sm font-medium text-gray-700 mb-1">Create Password</label>
+                        <input type="password" id="signupPassword" name="password" required minlength="6" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition">
+                    </div>
+                    <button type="submit" class="w-full py-3 text-white bg-accent rounded-lg font-bold shadow-lg hover:bg-orange-600 transition duration-300 transform hover:scale-[1.01]">
+                        Create Account
+                    </button>
+                </form>
+                <p class="mt-6 text-center text-sm text-gray-600">
+                    Already have an account? 
+                    <button onclick="switchAuthMode('login')" class="font-semibold text-primary hover:text-indigo-700 transition duration-150">
+                        Sign In.
+                    </button>
+                </p>
+            </div>
+        </div>
+    </div>
+    <!-- END AUTHENTICATION MODAL -->
+
+    <!-- Footer (remains the same) -->
+    <footer id="footer" class="bg-secondary text-white mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-10 mb-8 border-b border-gray-700 pb-8">
+                <div>
+                    <h4 class="font-bold mb-4 text-primary text-lg">Shop</h4>
+                    <ul class="space-y-3 text-sm text-gray-300">
+                        <li><a href="#" class="hover:text-primary transition">New Arrivals</a></li>
+                        <li><a href="#" class="hover:text-primary transition">Apparel</a></li>
+                        <li><a href="#" class="hover:text-primary transition">Accessories</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-bold mb-4 text-primary text-lg">Company</h4>
+                    <ul class="space-y-3 text-sm text-gray-300">
+                        <li><a href="#" class="hover:text-primary transition">About Aurora</a></li>
+                        <li><a href="#" class="hover:text-primary transition">Career Opportunities</a></li>
+                        <li><a href="#" class="hover:text-primary transition">Read Our Blog</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-bold mb-4 text-primary text-lg">Customer Support</h4>
+                    <ul class="space-y-3 text-sm text-gray-300">
+                        <li><a href="#" class="hover:text-primary transition">Help Center & FAQ</a></li>
+                        <li><a href="#" class="hover:text-primary transition">Shipping & Delivery</a></li>
+                        <li><a href="#" class="hover:text-primary transition">Returns & Exchanges</a></li>
+                    </ul>
+                </div>
+                <div class="col-span-2 md:col-span-1">
+                    <h4 class="font-bold mb-4 text-primary text-lg">Get Exclusive Updates</h4>
+                    <p class="text-sm text-gray-300 mb-4">Unlock special offers and be the first to know about new drops.</p>
+                    <form class="flex shadow-md rounded-xl overflow-hidden">
+                        <input type="email" placeholder="Enter email" class="flex-grow p-3 text-secondary focus:ring-primary focus:border-primary border-none">
+                        <button type="submit" class="bg-accent text-white p-3 hover:bg-orange-600 transition duration-300 font-semibold">
+                            Sign Up
+                        </button>
+                    </form>
+                </div>
+            </div>
+            <div class="mt-8 pt-4 text-center text-sm text-gray-400">
+                &copy; 2025 Aurora Store. Designed for premium user experience.
+            </div>
+        </div>
+    </footer>
+
+
+    <script>
+        // Define a fixed exchange rate for the demo (USD prices in 'products' array are multiplied by this)
+        const USD_TO_INR_RATE = 85.00;
+
+        // --- Mock Product Data (Prices are in USD, converted for display) ---
+        const products = [
+            { id: 1, name: "Minimalist T-Shirt (Grey)", price: 29.99, image: "https://placehold.co/400x400/1e293b/a5f3fc?text=Modern+Tee", discount: 20, description: "A high-quality, combed cotton t-shirt with a minimalist design. Perfect for everyday wear and maximum comfort.", rating: 4.5 }, 
+            { id: 2, name: "Abstract Ceramic Mug", price: 19.50, image: "https://placehold.co/400x400/4f46e5/ffffff?text=Ceramic+Mug", discount: 0, description: "Handcrafted ceramic mug featuring an asymmetrical, abstract glaze pattern. Microwave and dishwasher safe.", rating: 4.8 }, 
+            { id: 3, name: "Wireless Noise Cancelling Headphones", price: 199.99, image: "https://placehold.co/400x400/171717/fef08a?text=ANC+Headphones", discount: 35, description: "Industry-leading noise cancellation with 30 hours of battery life. Experience crystal-clear audio and deep bass.", rating: 4.2 }, 
+            { id: 4, name: "Eco-friendly Notebook Set", price: 12.00, image: "https://placehold.co/400x400/f97316/ffffff?text=Eco+Notebooks", discount: 10, description: "Set of three A5 notebooks made from 100% recycled paper. Ideal for journaling, sketching, or professional notes.", rating: 4.9 }, 
+            { id: 5, name: "Classic Leather Wallet", price: 45.00, image: "https://placehold.co/400x400/7c2d12/fef08a?text=Leather+Wallet", discount: 0, description: "Genuine leather wallet with RFID protection. Features six card slots, a cash compartment, and a sleek profile.", rating: 4.7 }, 
+            { id: 6, name: "Bamboo Desk Organizer", price: 34.99, image: "https://placehold.co/400x400/d97706/ffffff?text=Bamboo+Organizer", discount: 25, description: "Sustainable bamboo organizer to keep your desk clutter-free. Multiple compartments for pens, paper, and devices.", rating: 4.4 }, 
+            { id: 7, name: "Sleek Stainless Steel Water Bottle", price: 25.99, image: "https://placehold.co/400x400/94a3b8/1e293b?text=Steel+Bottle", discount: 0, description: "Double-walled insulated bottle keeps drinks cold for 24 hours or hot for 12 hours. Zero condensation design.", rating: 4.6 }, 
+            { id: 8, name: "Geometric Art Print", price: 55.00, image: "https://placehold.co/400x400/0f766e/ffffff?text=Art+Print+V.3", discount: 40, description: "High-resolution, museum-quality print with modern geometric design. Available in multiple sizes.", rating: 4.1 }, 
+        ];
+
+        // --- Global State ---
+        let cartItems = [];
+        let selectedProductForCheckout = null; // Used to track which item is being bought via "Buy Now"
+
+        // --- DOM Elements ---
+        const productGrid = document.getElementById('productGrid');
+        const searchInputDesktop = document.getElementById('searchInput'); 
+        const searchInputMobile = document.getElementById('searchInputMobile'); 
+        const noResultsMessage = document.getElementById('noResults');
+
+        const cartDrawer = document.getElementById('cartDrawer');
+        const cartOverlay = document.getElementById('cartOverlay');
+        const openCartBtn = document.getElementById('openCartBtn');
+        const closeCartBtn = document.getElementById('closeCartBtn');
+        const cartItemsList = document.getElementById('cartItemsList');
+        const cartTotalDisplay = document.getElementById('cartTotal');
+        const cartCountDisplay = document.getElementById('cartCount');
+        const emptyCartMessage = document.getElementById('emptyCartMessage');
+        const checkoutButton = document.getElementById('checkoutBtn');
+        
+        // Modal DOM Elements
+        const authModalOverlay = document.getElementById('authModalOverlay');
+        const loginForm = document.getElementById('loginForm');
+        const signupForm = document.getElementById('signupForm');
+        
+        const productDetailModalOverlay = document.getElementById('productDetailModalOverlay');
+        const productDetailContent = document.getElementById('productDetailContent');
+
+        const deliveryAddressModalOverlay = document.getElementById('deliveryAddressModalOverlay');
+        const orderSummaryDisplay = document.getElementById('orderSummary');
+        const paymentModalOverlay = document.getElementById('paymentModalOverlay');
+
+
+        // --- Utility Functions ---
+
+        /**
+         * Formats a number as Indian Rupee currency (INR).
+         * @param {number} amountInUsd - The original amount in USD.
+         * @returns {string}
+         */
+        const formatCurrency = (amountInUsd) => {
+            const amountInInr = amountInUsd * USD_TO_INR_RATE;
+            // Use Intl.NumberFormat for correct Indian Rupee symbol and formatting (using 'en-IN' locale)
+            return new Intl.NumberFormat('en-IN', {
+                style: 'currency',
+                currency: 'INR',
+                minimumFractionDigits: 0, 
+                maximumFractionDigits: 0,
+            }).format(amountInInr);
+        };
+
+        /**
+         * Generates star icons for a given rating.
+         * @param {number} rating - The product rating (e.g., 4.5).
+         * @returns {string} HTML string of star icons.
+         */
+        const renderRatingStars = (rating) => {
+            let stars = '';
+            for (let i = 1; i <= 5; i++) {
+                let colorClass = 'text-gray-300';
+                if (rating >= i) {
+                    colorClass = 'text-accent'; // Full star
+                } else if (rating > (i - 1)) {
+                    // This is a simple half-star approximation for visual appeal
+                    colorClass = 'text-yellow-400'; 
+                }
+                // Star SVG
+                stars += `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block ${colorClass} fill-current" viewBox="0 0 20 20" fill="currentColor">
+                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.957a1 1 0 00.95.69h4.161c.969 0 1.371 1.24.588 1.81l-3.374 2.454a1 1 0 00-.364 1.118l1.287 3.957c.3.921-.755 1.688-1.54 1.118l-3.375-2.454a1 1 0 00-1.176 0l-3.375 2.454c-.784.57-1.84-.197-1.54-1.118l1.287-3.957a1 1 0 00-.364-1.118L2.05 9.384c-.783-.57-.381-1.81.588-1.81h4.161a1 1 0 00.95-.69l1.286-3.957z" />
+                          </svg>`;
+            }
+            return stars;
+        };
+
+
+        /**
+         * Saves the current cart state to local storage.
+         */
+        const saveCart = () => {
+            try {
+                localStorage.setItem('auroraCart', JSON.stringify(cartItems));
+            } catch (error) {
+                console.error("Could not save cart to local storage:", error);
+            }
+        };
+
+        /**
+         * Loads the cart state from local storage on initial load.
+         */
+        const loadCart = () => {
+            try {
+                const storedCart = localStorage.getItem('auroraCart');
+                if (storedCart) {
+                    cartItems = JSON.parse(storedCart);
+                    updateCartUI();
+                }
+            } catch (error) {
+                console.error("Could not load cart from local storage:", error);
+            }
+        };
+
+
+        // --- Cart & Checkout Logic ---
+
+        const openCart = () => {
+            cartDrawer.classList.add('open');
+            cartOverlay.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        };
+
+        const closeCart = () => {
+            cartDrawer.classList.remove('open');
+            cartOverlay.classList.add('hidden');
+            document.body.style.overflow = '';
+        };
+        
+        window.addToCart = (productId) => {
+            const product = products.find(p => p.id === productId);
+            if (!product) return;
+            const existingItem = cartItems.find(item => item.id === productId);
+            // Find the item price including discount from the main products list
+            const cartPrice = product.discount > 0 
+                ? product.price * (1 - product.discount / 100)
+                : product.price;
+
+            if (existingItem) {
+                existingItem.quantity += 1;
+            } else {
+                cartItems.push({ 
+                    id: product.id, 
+                    name: product.name, 
+                    price: cartPrice, 
+                    image: product.image, 
+                    quantity: 1 
+                });
+            }
+            saveCart();
+            updateCartUI();
+        };
+
+        // ... (updateQuantity, removeItem, calculateTotal, updateCartUI remain the same) ...
+
+        window.updateQuantity = (productId, change) => {
+            const item = cartItems.find(i => i.id === productId);
+            if (!item) return;
+            item.quantity += change;
+            if (item.quantity <= 0) {
+                cartItems = cartItems.filter(i => i.id !== productId);
+            }
+            saveCart();
+            updateCartUI();
+        };
+
+        window.removeItem = (productId) => {
+            cartItems = cartItems.filter(i => i.id !== productId);
+            saveCart();
+            updateCartUI();
+        };
+
+        window.proceedToCheckout = () => {
+            if (cartItems.length > 0) {
+                alert("Simulated: Multi-item checkout initiated! Proceeding to address.");
+                // For cart checkout, we can reuse the flow starting at the address modal.
+                selectedProductForCheckout = cartItems;
+                closeCart();
+                openAddressModal();
+            } else {
+                console.error("Cannot proceed to checkout: Cart is empty.");
+            }
+        };
+
+        const calculateTotal = (items = cartItems) => {
+            return items.reduce((total, item) => total + (item.price * item.quantity), 0);
+        };
+        
+        const updateCartUI = () => {
+            cartItemsList.innerHTML = '';
+            const totalUSD = calculateTotal();
+            const itemCount = cartItems.reduce((count, item) => count + item.quantity, 0);
+
+            cartTotalDisplay.textContent = formatCurrency(totalUSD);
+            cartCountDisplay.textContent = itemCount;
+            emptyCartMessage.style.display = cartItems.length === 0 ? 'block' : 'none';
+
+            checkoutButton.disabled = cartItems.length === 0;
+            checkoutButton.textContent = cartItems.length === 0 ? "Cart is Empty" : "Proceed to Checkout";
+
+            cartItems.forEach(item => {
+                const itemElement = document.createElement('div');
+                const itemTotalUSD = item.price * item.quantity;
+                itemElement.className = 'flex items-center space-x-4 p-3 bg-white rounded-xl shadow-market border border-gray-200';
+                itemElement.innerHTML = `
+                    <img src="${item.image}" alt="${item.name}" class="w-16 h-16 object-cover rounded-lg flex-shrink-0 border border-gray-100">
+                    <div class="flex-grow">
+                        <p class="font-semibold text-base text-secondary truncate">${item.name}</p>
+                        <p class="text-xs text-gray-500">${formatCurrency(item.price)} x ${item.quantity} (each)</p>
+                        <p class="font-extrabold text-sm text-primary mt-1">${formatCurrency(itemTotalUSD)}</p>
+                    </div>
+                    <div class="flex flex-col items-center space-y-2 flex-shrink-0">
+                        <div class="flex items-center border border-gray-300 rounded-full overflow-hidden">
+                            <button onclick="updateQuantity(${item.id}, -1)" class="p-2 text-gray-600 hover:bg-gray-200 transition duration-150">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" /></svg>
+                            </button>
+                            <span class="px-3 text-sm font-medium">${item.quantity}</span>
+                            <button onclick="updateQuantity(${item.id}, 1)" class="p-2 text-gray-600 hover:bg-gray-200 transition duration-150">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
+                            </button>
+                        </div>
+                        <button onclick="removeItem(${item.id})" class="text-xs font-medium text-red-500 hover:text-red-700 transition">Remove</button>
+                    </div>
+                `;
+                cartItemsList.appendChild(itemElement);
+            });
+        };
+
+
+        // --- Product Detail Modal Logic ---
+
+        window.showProductDetail = (productId) => {
+            const product = products.find(p => p.id === productId);
+            if (!product) return;
+            selectedProductForCheckout = product; // Set the product for Buy Now flow
+
+            const originalPrice = product.price;
+            const discountAmount = product.discount || 0;
+            const finalPrice = originalPrice * (1 - discountAmount / 100);
+
+            productDetailContent.innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <!-- Image Column -->
+                    <div class="flex justify-center items-center bg-market-bg rounded-lg p-4 border border-gray-100">
+                        <img src="${product.image}" 
+                             onerror="this.onerror=null; this.src='https://placehold.co/600x600/CCCCCC/000000?text=Image+Error';"
+                             alt="${product.name}" 
+                             class="max-h-[500px] w-full object-contain rounded-lg shadow-md">
+                    </div>
+                    
+                    <!-- Details Column -->
+                    <div class="flex flex-col justify-start">
+                        <!-- Back Button -->
+                        <div class="flex items-center space-x-3 mb-2">
+                             <button onclick="closeProductDetailModal()" class="inline-flex items-center text-sm font-semibold text-primary hover:text-indigo-700 transition duration-150 rounded-lg whitespace-nowrap">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
+                                Back to Shopping
+                            </button>
+                        </div>
+
+                        <h1 class="text-3xl sm:text-4xl font-extrabold text-secondary mb-2">${product.name}</h1>
+                        
+                        <!-- Rating -->
+                        <div class="flex items-center space-x-2 mb-4">
+                            ${renderRatingStars(product.rating)}
+                            <span class="text-sm font-medium text-gray-600">(${product.rating} / 5.0)</span>
+                        </div>
+
+                        <!-- Price -->
+                        <div class="flex items-center space-x-3 mb-6">
+                            <p class="text-4xl font-extrabold text-primary">${formatCurrency(finalPrice)}</p>
+                            ${discountAmount > 0 ? `
+                                <p class="text-lg text-gray-400 line-through">${formatCurrency(originalPrice)}</p>
+                                <span class="text-base font-bold text-success bg-green-100 px-3 py-1 rounded-full">${discountAmount}% Off</span>
+                            ` : ''}
+                        </div>
+
+                        <!-- Description -->
+                        <h3 class="text-xl font-bold text-secondary mb-2">Product Details</h3>
+                        <p class="text-gray-700 leading-relaxed mb-6">${product.description}</p>
+                        
+                        <!-- Action Buttons -->
+                        <div class="flex flex-col sm:flex-row space-y-4 sm:space-y-0 sm:space-x-4">
+                            <!-- Buy Now Button -->
+                            <button onclick="closeProductDetailModal(); openAddressModal('single')" class="w-full sm:w-1/2 py-4 text-white bg-accent rounded-lg font-bold text-lg shadow-lg hover:bg-orange-600 transition duration-300 transform hover:scale-[1.01]">
+                                Buy Now
+                            </button>
+                            <!-- Add to Cart Button -->
+                            <button onclick="addToCartAndCloseModal(${product.id})" class="w-full sm:w-1/2 py-4 text-accent border border-accent rounded-lg font-bold text-lg hover:bg-orange-50 transition duration-300 transform hover:scale-[1.01]">
+                                Add to Cart
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            productDetailModalOverlay.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        };
+
+        /**
+         * Closes the product detail modal (acting as "Back to Shopping").
+         */
+        window.closeProductDetailModal = () => {
+            productDetailModalOverlay.classList.remove('active');
+            document.body.style.overflow = '';
+            selectedProductForCheckout = null; // Clear selected product
+        };
+
+        /**
+         * Adds item to cart and then closes the detail modal.
+         * @param {number} productId
+         */
+        window.addToCartAndCloseModal = (productId) => {
+            addToCart(productId);
+            closeProductDetailModal();
+            openCart(); // Optionally open the cart drawer after adding
+        };
+
+        // --- Address Modal Logic (New) ---
+
+        window.openAddressModal = (type = 'cart') => {
+            // If it's a single item buy and selectedProductForCheckout is set, it's fine.
+            // If it's a cart checkout, selectedProductForCheckout should hold the cart items (set in proceedToCheckout)
+            if (!selectedProductForCheckout || (type === 'cart' && cartItems.length === 0)) {
+                alert("Please select an item or add items to your cart first.");
+                return;
+            }
+
+            deliveryAddressModalOverlay.classList.add('active');
+            productDetailModalOverlay.classList.remove('active'); // Ensure detail modal is closed
+            document.body.style.overflow = 'hidden';
+        };
+
+        window.closeAddressModal = () => {
+            deliveryAddressModalOverlay.classList.remove('active');
+            document.body.style.overflow = '';
+        };
+
+        window.handleAddressSubmit = (event) => {
+            event.preventDefault();
+            const form = event.target;
+            const data = {};
+            new FormData(form).forEach((value, key) => { data[key] = value; });
+            console.log("Delivery Address Submitted:", data);
+            
+            closeAddressModal();
+            openPaymentModal(data);
+        };
+
+        // --- Payment Modal Logic (New) ---
+
+        window.openPaymentModal = (addressData) => {
+            if (!selectedProductForCheckout) {
+                alert("Order details missing. Please restart the checkout process.");
+                return;
+            }
+
+            const items = Array.isArray(selectedProductForCheckout) ? selectedProductForCheckout : [{
+                id: selectedProductForCheckout.id,
+                name: selectedProductForCheckout.name,
+                price: selectedProductForCheckout.price * (1 - (selectedProductForCheckout.discount || 0) / 100),
+                quantity: 1
+            }];
+
+            const subTotalUSD = calculateTotal(items);
+            const shippingUSD = 5.00; 
+            const totalUSD = subTotalUSD + shippingUSD;
+            const totalINR = formatCurrency(totalUSD);
+
+            let summaryHTML = `
+                <h3 class="font-extrabold text-lg text-secondary mb-3">Items: ${items.length} ${items.length > 1 ? 'Products' : 'Product'}</h3>
+                <div class="space-y-1 text-sm text-gray-700">
+                    <div class="flex justify-between"><span>Subtotal:</span><span>${formatCurrency(subTotalUSD)}</span></div>
+                    <div class="flex justify-between"><span>Shipping (Standard):</span><span class="text-success">${formatCurrency(shippingUSD)}</span></div>
+                    <div class="flex justify-between font-bold text-lg border-t pt-2 mt-2"><span>Order Total:</span><span>${totalINR}</span></div>
+                </div>
+                <div class="mt-4 border-t pt-4">
+                    <h4 class="font-bold text-sm text-secondary mb-1">Shipping To:</h4>
+                    <p class="text-sm text-gray-600">${addressData.fullName}</p>
+                    <p class="text-xs text-gray-500">${addressData.streetAddress}, ${addressData.city} - ${addressData.pincode}</p>
+                </div>
+            `;
+
+            orderSummaryDisplay.innerHTML = summaryHTML;
+            paymentModalOverlay.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        };
+
+        window.closePaymentModal = () => {
+            paymentModalOverlay.classList.remove('active');
+            document.body.style.overflow = '';
+        };
+
+        window.handlePaymentSubmit = (event) => {
+            event.preventDefault();
+            const form = event.target;
+            const data = {};
+            new FormData(form).forEach((value, key) => { data[key] = value; });
+
+            alert(`Order successfully placed! Payment Method: ${data.paymentMethod}. Thank you!`);
+            console.log("Order Confirmed. Details:", selectedProductForCheckout, "Payment:", data.paymentMethod);
+            
+            // Clear checkout state and cleanup
+            selectedProductForCheckout = null;
+            closePaymentModal();
+            
+            // If the user bought the cart, clear the cart.
+            if (Array.isArray(selectedProductForCheckout)) {
+                 cartItems = [];
+                 saveCart();
+                 updateCartUI();
+            }
+        };
+
+
+        // --- Authentication Logic (remains the same) ---
+        window.openAuthModal = (mode) => {
+            authModalOverlay.classList.add('active');
+            document.body.style.overflow = 'hidden';
+            switchAuthMode(mode);
+        };
+
+        window.closeAuthModal = () => {
+            authModalOverlay.classList.remove('active');
+            document.body.style.overflow = '';
+        };
+
+        window.switchAuthMode = (mode) => {
+            if (mode === 'login') {
+                loginForm.classList.remove('hidden');
+                signupForm.classList.add('hidden');
+            } else if (mode === 'signup') {
+                loginForm.classList.add('hidden');
+                signupForm.classList.remove('hidden');
+            }
+        };
+
+        window.handleAuth = (event, mode) => {
+            event.preventDefault();
+            const form = event.target;
+            const data = {};
+            new FormData(form).forEach((value, key) => { data[key] = value; });
+            console.log(`--- Authentication Simulation: ${mode.toUpperCase()} ---`);
+            console.log("Submitted Data:", data);
+            alert(`Successfully simulated ${mode}! Welcome, ${data.email}.`);
+            closeAuthModal();
+        };
+
+        const alert = (message) => {
+            console.warn(`Simulated Notification: ${message}`);
+        };
+
+
+        // --- Product Filtering and Rendering (remains the same) ---
+        
+        const performFiltering = (query) => {
+            const filteredProducts = products.filter(product => 
+                product.name.toLowerCase().includes(query.toLowerCase().trim())
+            );
+            renderProducts(filteredProducts);
+        };
+
+        window.filterProducts = () => {
+            const query = searchInputDesktop.value;
+            performFiltering(query);
+            if (searchInputMobile) searchInputMobile.value = query;
+        };
+
+        window.filterProductsMobile = () => {
+            const query = searchInputMobile.value;
+            performFiltering(query);
+            if (searchInputDesktop) searchInputDesktop.value = query;
+        };
+
+
+        const renderProducts = (list = products) => {
+            productGrid.innerHTML = '';
+            
+            if (list.length === 0) {
+                noResultsMessage.classList.remove('hidden');
+                return;
+            } else {
+                noResultsMessage.classList.add('hidden');
+            }
+
+            list.forEach(product => {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-lg shadow-market transition-all duration-300 overflow-hidden group border border-gray-200 premium-card'; 
+                card.onclick = () => showProductDetail(product.id);
+
+
+                const originalPrice = product.price;
+                const discountAmount = product.discount || 0;
+                const finalPrice = originalPrice * (1 - discountAmount / 100);
+
+                card.innerHTML = `
+                    <!-- Product Image -->
+                    <div class="aspect-square relative overflow-hidden">
+                        <img src="${product.image}" 
+                             onerror="this.onerror=null; this.src='https://placehold.co/400x400/CCCCCC/000000?text=Image+Error';"
+                             alt="${product.name}" 
+                             class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.05]">
+                        
+                        <!-- Discount Badge -->
+                        ${discountAmount > 0 ? `
+                            <span class="absolute top-2 left-2 bg-accent text-white text-xs font-bold px-2 py-1 rounded-full shadow-md">
+                                ${discountAmount}% OFF
+                            </span>
+                        ` : ''}
+                    </div>
+
+                    <!-- Product Details -->
+                    <div class="p-3.5 flex flex-col justify-between h-auto">
+                        <h3 class="text-sm font-medium mb-1 text-secondary truncate">${product.name}</h3>
+                        
+                        <!-- Rating Preview -->
+                        <div class="flex items-center space-x-1 mb-2">
+                             ${renderRatingStars(product.rating)}
+                        </div>
+
+                        <!-- Price Block -->
+                        <div class="flex items-baseline space-x-2 mb-2">
+                            <!-- Final Price -->
+                            <p class="text-lg font-extrabold text-secondary">${formatCurrency(finalPrice)}</p>
+                            <!-- Original Price (Strikethrough) -->
+                            ${discountAmount > 0 ? `
+                                <p class="text-xs text-gray-400 line-through">${formatCurrency(originalPrice)}</p>
+                                <p class="text-xs font-bold text-success">${discountAmount}% Off</p>
+                            ` : ''}
+                        </div>
+                        
+                        <!-- Add to Cart Button - Added stopPropagation to prevent modal opening on button click -->
+                        <button onclick="event.stopPropagation(); addToCart(${product.id});" class="w-full py-2 text-sm font-bold text-white bg-primary rounded-lg shadow-sm hover:bg-indigo-700 transition duration-300 transform hover:scale-[1.01]">
+                            Add to Cart
+                        </button>
+                    </div>
+                `;
+                productGrid.appendChild(card);
+            });
+        };
+
+
+        // --- Initialization ---
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Setup Event Listeners
+            openCartBtn.addEventListener('click', openCart);
+            closeCartBtn.addEventListener('click', closeCart);
+            
+            // Set up search listeners
+            if (searchInputDesktop) searchInputDesktop.addEventListener('keyup', filterProducts);
+            if (searchInputMobile) searchInputMobile.addEventListener('keyup', filterProductsMobile);
+
+            // 1. Load cart data from local storage
+            loadCart();
+
+            // 2. Render all products on the main page (initially)
+            renderProducts();
+        });
+
+    </script>
+</body>
+</html>
